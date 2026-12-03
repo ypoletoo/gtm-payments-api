@@ -1,5 +1,5 @@
 {
-  "name": "payments-api",
+  "name": "gtm-payments-api",
   "version": "0.1.0",
   "private": true,
   "scripts": {
