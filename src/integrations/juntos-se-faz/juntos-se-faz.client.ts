@@ -3,6 +3,7 @@ import {
   GatewayTimeoutException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from '../../config/environment-variables';
@@ -51,6 +52,17 @@ export class JuntosSeFazClient {
       method: input.method,
       description: input.description,
     });
+
+    if (
+      !response ||
+      typeof response.id !== 'string' ||
+      !response.id ||
+      !Object.values(PaymentStatus).includes(response.status)
+    ) {
+      throw new BadGatewayException(
+        'O gateway respondeu sem dados válidos para o pagamento criado',
+      );
+    }
 
     return {
       id: response.id,
@@ -136,28 +148,69 @@ export class JuntosSeFazClient {
     );
   }
 
-  private async post<T>(path: string, payload: object): Promise<T> {
+  async getPayment(gatewayPaymentId: string): Promise<GatewayPayment> {
+    const response = await this.get<GatewayPaymentResponse>(
+      `/payments/${gatewayPaymentId}`,
+    );
+
+    if (
+      !response ||
+      typeof response.id !== 'string' ||
+      !response.id ||
+      !Object.values(PaymentStatus).includes(response.status)
+    ) {
+      throw new BadGatewayException(
+        'O gateway respondeu sem dados válidos para o pagamento consultado',
+      );
+    }
+
+    return {
+      id: response.id,
+      status: response.status,
+      pixCode: response.pix_code,
+    };
+  }
+
+  private async get<T>(path: string): Promise<T> {
+    const body = await this.request<T>('GET', path);
+    if (body === undefined) {
+      throw new BadGatewayException(
+        'O gateway respondeu sem dados válidos para a consulta',
+      );
+    }
+    return body;
+  }
+
+  private async post<T>(path: string, payload: object): Promise<T | undefined> {
+    return this.request<T>('POST', path, payload);
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    payload?: object,
+  ): Promise<T | undefined> {
     let response: Response;
 
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
-        method: 'POST',
+        method,
         headers: {
           Authorization: `Bearer ${this.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: payload ? JSON.stringify(payload) : undefined,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
-        this.logger.error(`POST ${path} excedeu ${REQUEST_TIMEOUT_MS}ms`);
+        this.logger.error(`${method} ${path} excedeu ${REQUEST_TIMEOUT_MS}ms`);
         throw new GatewayTimeoutException(
           'O gateway de pagamentos não respondeu a tempo',
         );
       }
 
-      this.logger.error(`POST ${path} falhou: ${error}`);
+      this.logger.error(`${method} ${path} falhou: ${error}`);
       throw new BadGatewayException(
         'Falha ao comunicar com o gateway de pagamentos',
       );
@@ -166,13 +219,34 @@ export class JuntosSeFazClient {
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       this.logger.error(
-        `POST ${path} respondeu ${response.status} (${body?.error ?? 'sem corpo JSON'})`,
+        `${method} ${path} respondeu ${response.status} (${body?.error ?? 'sem corpo JSON'})`,
       );
-      throw new BadGatewayException(
-        'O gateway de pagamentos rejeitou a requisição',
+
+      if (response.status >= 400 && response.status < 500) {
+        throw new BadGatewayException(
+          'O gateway de pagamentos rejeitou a requisição',
+        );
+      }
+
+      throw new ServiceUnavailableException(
+        'O gateway de pagamentos está temporariamente indisponível',
       );
     }
 
-    return response.json() as Promise<T>;
+    if (response.status === 204) {
+      return undefined;
+    }
+
+    const text = await response.text();
+    if (!text) {
+      return undefined;
+    }
+
+    try {
+      const body = JSON.parse(text) as T;
+      return body;
+    } catch {
+      throw new BadGatewayException('O gateway respondeu com JSON inválido');
+    }
   }
 }
