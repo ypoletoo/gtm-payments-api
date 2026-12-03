@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:14-alpine
     environment:
       POSTGRES_USER: payments
       POSTGRES_PASSWORD: payments
@@ -9,6 +9,25 @@ services:
       - '5433:5432'
     volumes:
       - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U payments -d payments']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    ports:
+      - '3000:3000'
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://payments:payments@db:5432/payments
+      NODE_ENV: development
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db-data:

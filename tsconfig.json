@@ -14,7 +14,8 @@
     "skipLibCheck": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["jest", "node"]
+    "types": ["jest", "node"],
+    "ignoreDeprecations": "5.0"
   },
   "exclude": ["test", "**/*.spec.ts", "dist", "node_modules"]
 }
