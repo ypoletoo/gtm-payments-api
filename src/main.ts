@@ -22,7 +22,6 @@ async function bootstrap() {
     .setDescription('API de pagamentos integrada ao gateway Juntos Se Faz')
     .setVersion('0.1.0')
     .addServer('http://localhost:3000', 'Local')
-    .addServer('https://staging.example.com', 'Staging')
     .build();
   SwaggerModule.setup(
     'docs',
