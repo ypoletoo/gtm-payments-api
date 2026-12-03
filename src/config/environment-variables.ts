@@ -12,7 +12,7 @@ import {
 
 export class EnvironmentVariables {
   @IsOptional()
-  @IsIn(['development', 'production', 'test'])
+  @IsIn(['development', 'staging', 'production', 'test'])
   NODE_ENV: string = 'development';
 
   @IsInt()
@@ -21,13 +21,13 @@ export class EnvironmentVariables {
   PORT: number = 3000;
 
   @IsNotEmpty()
-  DATABASE_URL: string;
+  DATABASE_URL!: string;
 
   @IsUrl({ require_tld: false })
-  JUNTOS_SE_FAZ_BASE_URL: string;
+  JUNTOS_SE_FAZ_BASE_URL!: string;
 
   @IsNotEmpty()
-  JUNTOS_SE_FAZ_TOKEN: string;
+  JUNTOS_SE_FAZ_TOKEN!: string;
 }
 
 export function validateEnvironment(

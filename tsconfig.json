@@ -13,6 +13,8 @@
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,
-    "forceConsistentCasingInFileNames": true
-  }
+    "forceConsistentCasingInFileNames": true,
+    "types": ["jest", "node"]
+  },
+  "exclude": ["test", "**/*.spec.ts", "dist", "node_modules"]
 }
