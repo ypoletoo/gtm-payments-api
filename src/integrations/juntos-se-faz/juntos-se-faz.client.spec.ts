@@ -1,4 +1,8 @@
-import { BadGatewayException, GatewayTimeoutException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  GatewayTimeoutException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PaymentMethod } from '../../payments/payment-method';
 import { PaymentStatus } from '../../payments/payment-status';
@@ -211,5 +215,91 @@ describe('JuntosSeFazClient', () => {
     expect(url).toBe(`https://gateway.test/payments/gateway-123/${action}`);
     expect(options.method).toBe('POST');
     expect(JSON.parse(options.body)).toEqual(payload);
+  });
+
+  it('rejeita respostas 4xx com BadGatewayException', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'erro do cliente' }), {
+        status: 400,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'não autorizado' }), {
+        status: 401,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'não encontrado' }), {
+        status: 404,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+  });
+
+  it('rejeita respostas 5xx com ServiceUnavailableException', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'erro do servidor' }), {
+        status: 500,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'erro do servidor' }), {
+        status: 502,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'tempo esgotado' }), {
+        status: 504,
+      }),
+    );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('converte resposta HTTP 503 em ServiceUnavailableException', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ error: 'fora do ar' }), { status: 503 }),
+      );
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('trata erro HTTP 400 sem corpo JSON como rejeição do gateway', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response('', { status: 400 }));
+
+    await expect(client.getPayment('gateway-123')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
   });
 });

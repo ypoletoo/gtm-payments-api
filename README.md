@@ -123,12 +123,20 @@ As operações de estado utilizam bloqueio pessimista no banco para evitar condi
 ## Testes
 
 ```bash
-# Testes unitários
+# Testes unitários com relatório de cobertura
 npm test
+
+# Abrir o relatório HTML de cobertura no navegador
+xdg-open coverage/lcov-report/index.html
+
+# Comando alternativo explícito para cobertura
+npm run test:coverage
 
 # Testes end-to-end (E2E)
 npm run test:e2e
 ```
+
+Ao finalizar `npm test`, o terminal exibe a cobertura por arquivo. Os resultados detalhados ficam disponíveis em `coverage/lcov-report/index.html`, e o resumo JSON em `coverage/coverage-summary.json`.
 
 ## Fluxo de integração com o Juntos Se Faz
 

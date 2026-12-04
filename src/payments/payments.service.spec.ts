@@ -131,6 +131,35 @@ describe('PaymentsService', () => {
       expect(result.status).toBe(PaymentStatus.APPROVED);
       expect(result.pixCode).toBe('pix-code');
     });
+
+    it('sincroniza uma criação idempotente que ainda não tem identificador no gateway', async () => {
+      const existing = payment({ gatewayPaymentId: null, pixCode: null });
+      repository.findOneBy.mockResolvedValue(existing);
+      repository.save.mockResolvedValue(existing);
+      gateway.createPayment.mockResolvedValue({
+        id: 'gateway-novo',
+        status: PaymentStatus.PENDING,
+        pixCode: 'pix-novo',
+      });
+
+      const result = await service.create(
+        {
+          amountInCents: 3990,
+          method: PaymentMethod.PIX,
+          description: 'Pedido teste',
+        },
+        'pedido-teste',
+      );
+
+      expect(gateway.createPayment).toHaveBeenCalledWith({
+        reference: existing.id,
+        amountInCents: 3990,
+        method: PaymentMethod.PIX,
+        description: 'Pedido teste',
+      });
+      expect(result.gatewayPaymentId).toBe('gateway-novo');
+      expect(result.pixCode).toBe('pix-novo');
+    });
   });
 
   describe('consultas', () => {
